@@ -179,6 +179,8 @@ GROQ_API_KEY=your_groq_api_key_here
 # GROQ_MODEL=openai/gpt-oss-20b
 ```
 
+Optional: to screen questions, answers and ingested documents through a [SentinelLayer](https://github.com/DhanushN2005/SentinalGaurd) gateway, also set `SENTINEL_URL` and `SENTINEL_KEY` (see `.env.example`). Without `SENTINEL_KEY` the guard is off.
+
 ### 3. Install dependencies
 
 ```bash
@@ -236,21 +238,22 @@ Tnea_Counseling-/
 │   ├── app/
 │   │   ├── main.py              # FastAPI app — all routes, RAG + SQL logic, LLM calls
 │   │   ├── embeddings.py        # ONNX MiniLM query embeddings (no PyTorch)
-│   │   └── database.py          # SQLAlchemy models (College, TFCCenter)
+│   │   ├── database.py          # SQLAlchemy models (College, TFCCenter)
+│   │   └── sentinel_guard.py    # Optional SentinelLayer security checks
 │   └── data/
-│       ├── db/
+│       ├── db/                  # Built by scripts/master_sync.py (git-ignored)
 │       │   ├── tnea_structured.db   # SQLite: colleges, cutoffs, TFC centers
-│       │   └── chroma_db/           # ChromaDB vector store (prebuilt)
+│       │   └── chroma_db/           # ChromaDB vector store
 │       └── docs/                # Source PDFs, brochures, and JSON cutoff data
 ├── frontend/
 │   ├── index.html               # Single-page app with sidebar navigation
 │   ├── style.css                # Premium dark/light theme with glassmorphism
 │   └── script.js                # Client-side logic — chat, finder, directory, choices
 ├── scripts/
-│   ├── seed_db.py               # Seed SQLite with college & TFC data
+│   ├── seed_db.py               # Small sample database for quick tests (simulated cutoffs)
 │   ├── ingest_docs.py           # Parse PDFs → ChromaDB embeddings
 │   ├── ingest_json_cutoff.py    # Ingest structured JSON cutoff data
-│   ├── master_sync.py           # Full data sync pipeline
+│   ├── master_sync.py           # Builds both databases from backend/data/docs (run this)
 │   └── ...                      # Additional utility scripts
 ├── .env                         # API keys (git-ignored)
 ├── .gitignore
