@@ -2,6 +2,8 @@ from fastapi import FastAPI, Depends, HTTPException, Request, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse
+from fastapi.concurrency import run_in_threadpool
+from . import sentinel_guard
 from pydantic import BaseModel
 from typing import List, Optional, Dict
 import time
@@ -462,6 +464,23 @@ async def recommend_endpoint(request: QueryRequest, db: Session = Depends(get_db
 @app.post("/chat")
 async def chat_endpoint(request: QueryRequest, db: Session = Depends(get_db)):
     raw_query = request.query.strip()
+
+    # SentinelLayer input guard: block prompt injection, redact secrets/PII before anything else
+    in_verdict = await run_in_threadpool(sentinel_guard.check_input, raw_query)
+    if in_verdict.blocked:
+        print(f"[sentinel] input blocked: {in_verdict.reason}")
+        return JSONResponse(
+            status_code=403,
+            content={
+                "answer": "Your message was blocked by the security policy. Please ask a question about TNEA counselling.",
+                "sources": [],
+                "strategy_alert": "",
+                "blocked": True,
+                "reason": in_verdict.reason,
+            },
+        )
+    raw_query = in_verdict.text.strip()
+
     query_lower = raw_query.lower()
     session_id = request.session_id
 
@@ -717,6 +736,17 @@ Please answer directly and helpfully. If the context has relevant data, use it p
             strategy_alert = f"Your cutoff of {user_cutoff} gives you solid options across Government and Aided colleges. Consider a mix of safe + aspirational choices."
         elif float(user_cutoff) >= 150:
             strategy_alert = f"With {user_cutoff}, aim for aided and self-financing colleges in your core branch. Widen your district scope for better picks."
+
+    # SentinelLayer output guard: redact leaked secrets/PII, block unsafe content
+    out_verdict = await run_in_threadpool(sentinel_guard.check_output, full_response)
+    if out_verdict.blocked:
+        print(f"[sentinel] output blocked: {out_verdict.reason}")
+        return {
+            "answer": "Sorry, I can't share that response. Please try rephrasing your question.",
+            "sources": [],
+            "strategy_alert": "",
+        }
+    full_response = out_verdict.text
 
     return {
         "answer": full_response,

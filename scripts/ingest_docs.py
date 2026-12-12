@@ -167,6 +167,23 @@ def ingest_documents():
                     chunk.metadata["topic"] = get_topic_from_text(chunk.page_content)
                 all_chunks.extend(chunks)
 
+    # SentinelLayer knowledge guard: keep poisoned chunks (hidden instructions) out of the index
+    if all_chunks:
+        from backend.app import sentinel_guard
+        if sentinel_guard.ENABLED:
+            safe_chunks, rejected = [], 0
+            for chunk in all_chunks:
+                v = sentinel_guard.check_document(chunk.page_content, source=chunk.metadata.get("source", "unknown"))
+                if v.blocked:
+                    rejected += 1
+                    print(f"[sentinel] REJECTED chunk from {chunk.metadata.get('source')} p{chunk.metadata.get('page')}: {v.reason}")
+                else:
+                    safe_chunks.append(chunk)
+            print(f"[sentinel] {len(safe_chunks)} chunks accepted, {rejected} rejected")
+            all_chunks = safe_chunks
+        else:
+            print("[sentinel] disabled (SENTINEL_KEY not set): chunks not scanned")
+
     if all_chunks:
         print(f"Generating Topic-Filtered Embeddings for {len(all_chunks)} chunks on {device.upper()}...")
         vector_db = Chroma.from_documents(
