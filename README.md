@@ -135,7 +135,7 @@ Runtime memory is about 300 MB, so it fits free hosting tiers.
 
 ### Render (recommended, free tier)
 
-1. Push this repo to GitHub (make sure `backend/data/db/tnea_structured.db` and `backend/data/db/chroma_db/chroma.sqlite3` are committed).
+1. Push this repo to GitHub. The databases are not in git, so the deployed app needs them built first: either add `pip install -r requirements-ingest.txt && python -m scripts.master_sync` to the build command, or point `DATABASE_URL` and `CHROMA_PATH` at a prebuilt copy.
 2. On [render.com](https://render.com): **New → Blueprint**, select the repo. Render reads `render.yaml`.
 3. Set the `GROQ_API_KEY` secret when prompted, then deploy.
 
@@ -154,7 +154,7 @@ The container listens on `$PORT` (default 7860). Use a single worker, since sess
 
 ## 📦 Getting Started
 
-The repo ships with the prebuilt data (`backend/data/db/tnea_structured.db` and `backend/data/db/chroma_db/`), so you can run it right after installing. No document ingestion is needed.
+The databases (`backend/data/db/tnea_structured.db` and `backend/data/db/chroma_db/`) are not stored in git. Build them once from the source data in `backend/data/docs/` (step 4).
 
 ### Prerequisites
 
@@ -187,7 +187,14 @@ pip install -r requirements.txt
 
 The ONNX embedding model (~80 MB) downloads automatically on first start.
 
-### 4. Start the server
+### 4. Build the data (first time only)
+
+```bash
+pip install -r requirements-ingest.txt
+python -m scripts.master_sync      # JSON -> SQLite, PDFs + JSON -> ChromaDB
+```
+
+### 5. Start the server
 
 ```bash
 cd backend
@@ -196,15 +203,9 @@ python -m uvicorn app.main:app --port 8000
 
 Open [http://localhost:8000](http://localhost:8000) in your browser — the frontend is served automatically. Paths are resolved from the code location, so it also works when started from another directory.
 
-### Rebuilding the data (optional, developers only)
+### Rebuilding the data
 
-Only needed if you change the source data. Install the extra dependencies and run the scripts:
-
-```bash
-pip install -r requirements-ingest.txt
-python -m scripts.seed_db            # rebuild SQLite
-python -m scripts.ingest_docs        # PDFs in backend/data/docs -> ChromaDB
-```
+Run `python -m scripts.master_sync` again whenever the source data in `backend/data/docs/` changes.
 
 > Note: ingestion uses the sentence-transformers model, which produces the same vectors as the ONNX runtime model, so rebuilt data stays compatible.
 
